@@ -5,7 +5,6 @@
 typedef struct
 {
     int fd;
-    uint8_t address;
 } pcf8574_t;
 
 /**
