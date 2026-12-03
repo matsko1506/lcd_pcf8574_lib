@@ -13,34 +13,49 @@
 
 struct lcd_t
 {
-    pcf8574_t expander;
+    pcf8574_t *expander;
     uint8_t backlight;
 };
 
 
 // first work on pulse enable, send nibble
 // then on send byte, send command
-static int send_byte_local(lcd_t *lcd, uint8_t byte, uint8_t mode); // send command calls this with LCD_COMMAND_MODE, same for send_data
+static int send_byte_local(lcd_t *lcd, uint8_t byte, uint8_t mode) // send command calls this with LCD_COMMAND_MODE, same for send_data
+{
 
-static int send_command_local(lcd_t *lcd, uint8_t byte);
+}
 
-static int send_data_local(lcd_t *lcd, uint8_t byte);
+static int send_command_local(lcd_t *lcd, uint8_t byte)
+{
+
+}
+
+static int send_data_local(lcd_t *lcd, uint8_t byte)
+{
+
+}
 
 static int pulse_enable_local(lcd_t *lcd, uint8_t byte)
 {
-    if ((pcf8574_write(&lcd->expander, byte | LCD_PIN_ENABLE)) == -1 )
+    if ((pcf8574_write(lcd->expander, byte | LCD_PIN_ENABLE)) == -1 )
     {
         return -1;
     }
-    if ((pcf8574_write(&lcd->expander, byte & ~LCD_PIN_ENABLE)) == -1 )
+    if ((pcf8574_write(lcd->expander, byte & ~LCD_PIN_ENABLE)) == -1 )
     {
         return -1;
     }
+    return 0;
 }
 
-static int send_nibble_local(lcd_t *lcd, uint8_t byte, uint8_t mode)
+static int send_nibble_local(lcd_t *lcd, uint8_t nibble, uint8_t mode)
 {
-
+    uint8_t byte = (uint8_t)((nibble & 0x0F) << 4) | mode | lcd->backlight;
+    if ((pulse_enable_local(lcd, nibble)) == -1)
+    {
+        return -1;
+    }
+    return 0;
 }
 
 lcd_t *lcd_init(const char *bus_path, uint8_t i2c_address)
