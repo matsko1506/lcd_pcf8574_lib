@@ -12,4 +12,6 @@ int lcd_print_string(lcd_t *lcd, const char *string);
 
 int lcd_clear_display(lcd_t *lcd);
 
+int lcd_set_cursor(lcd_t *lcd, uint8_t column, uint8_t row);
+
 #endif //LCD_PCF8574_LIB_LCD_PCF8574_LIB_H

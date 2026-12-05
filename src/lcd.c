@@ -51,6 +51,8 @@ struct lcd_t
 {
     pcf8574_t *expander;
     uint8_t backlight;
+    uint8_t columns;
+    uint8_t rows;
 };
 
 static void delay_us(uint32_t microseconds);
@@ -140,6 +142,8 @@ lcd_t *lcd_init(const char *bus_path, uint8_t i2c_address)
     }
     lcd->expander->fd = -1;
     lcd->backlight = LCD_PIN_BACKLIGHT;
+    lcd->rows = LCD_ROWS;
+    lcd->columns = LCD_COLUMNS;
     if ((pcf8574_open(lcd->expander, bus_path, i2c_address)) == -1)
     {
         goto ERROR_EXIT_FREE_EXPANDER;
@@ -260,6 +264,38 @@ int lcd_clear_display(lcd_t *lcd)
         return -1;
     }
     delay_ms(2);
+    return 0;
+}
+
+int lcd_set_cursor(lcd_t *lcd, uint8_t column, uint8_t row)
+{
+    if (lcd == NULL || lcd->expander == NULL)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+    if (column >= lcd->columns || row >= lcd->rows)
+    {
+        errno = EINVAL;
+        return -1;
+    }
+
+    uint8_t row_base_address;
+    if (row == 0)
+    {
+        row_base_address = LCD_ROW0_ADDRESS;
+    }
+    else
+    {
+        row_base_address = LCD_ROW1_ADDRESS;
+    }
+    uint8_t final_address = row_base_address + column;
+    if (command_send_local(lcd, LCD_COMMAND_SET_DDRAM_ADDRESS | final_address) == -1)
+    {
+        return -1;
+    }
+    delay_us(50);
+
     return 0;
 }
 
