@@ -5,26 +5,63 @@
 #include <time.h>
 #include <errno.h>
 
-// https://circuitdigest.com/article/16x2-lcd-display-module-pinout-datasheet
-#define LCD_MODE_COMMAND                 (0x00) //
-#define LCD_MODE_DATA                    (0x01) //
-// those codes here inform pcf8574 what pins should be high to trigger those.
-// 0x01 -> 0x00000001 -> P0 (on PCF8574) -> Register Select (on LCD) for example
-#define LCD_PIN_REGISTER_SELECT          (0x01) // Toggles between command and data register, 0x00 for command, 0x01 for data mode
-#define LCD_PIN_READ_WRITE               (0x02) // 0x00 - write operation, 0x01 - read operation
-#define LCD_PIN_ENABLE                   (0x04) // must be held high to perform read/write operation
-#define LCD_PIN_BACKLIGHT                (0x08)
+/**
+ * @name Register Select (RS) mode values
+ * Passed as the 'mode' argument through byte_send_local() / nibble_send_local()
+ * to select the HD44780's Register Select PIN state
+ * @{
+ */
+#define LCD_MODE_COMMAND                 (0x00) ///< RS = 0: instruction register
+#define LCD_MODE_DATA                    (0x01) ///< RS = 1: data register
+/** @} */
 
-#define LCD_FUNCTION_8BIT                (0x10) // DL flag: 1 = 8-bit interface
-#define LCD_FUNCTION_2LINE               (0x08) // N flag: 1 = 2 lines
-#define LCD_FUNCTION_5X10                (0x04) // F flag: 1 = 5x10 font
+/**
+ * @name PCF8574 pin bit masks
+ * Bit position of each data signal on the I2C expander as wired by
+ * this backpack. See:
+ * https://circuitdigest.com/article/16x2-lcd-display-module-pinout-datasheet
+ * @{
+ */
+#define LCD_PIN_REGISTER_SELECT          (0x01) ///< RS: 0x00 for command, 0x01 for data mode
+#define LCD_PIN_READ_WRITE               (0x02) ///< RW: 0x00 - write operation, 0x01 - read operation (always write here)
+#define LCD_PIN_ENABLE                   (0x04) ///< E: must be held high, then low, to latch a read/write operation
+#define LCD_PIN_BACKLIGHT                (0x08) ///< Backlight transistor control
+/** @} */
 
-#define LCD_ENTRY_INCREMENT              (0x02) // I/D flag: 1 = cursor moves right
-#define LCD_ENTRY_SHIFT                  (0x01) // S flag: 1 = shift display on write
+/**
+ * @name Function Set Flags
+ * Combine with LCD_COMMAND_FUNCTION_SET using bitwise OR
+ *@{
+ */
+#define LCD_FUNCTION_8BIT                (0x10) ///< DL flag: 1 = 8-bit interface, 0 = 4bit
+#define LCD_FUNCTION_2LINE               (0x08) ///< N flag: 1 = 2 lines, 0 = 1 line
+#define LCD_FUNCTION_5X10                (0x04) ///< F flag: 1 = 5x1- font, 0 = 5x8 font
+/** @} */
 
-#define LCD_INIT_WAKE_NIBBLE             (0x03) // sent 3x during wake-up, per flowchart
-#define LCD_INIT_4BIT_MODE_NIBBLE        (0x02) // switches controller to 4-bit mode
+/**
+ * @name Entry Mode Set Flags
+ * Combine with LCD_COMMAND_ENTRY_MODE_SET using bitwise OR
+ * @{
+ */
+#define LCD_ENTRY_INCREMENT              (0x02) ///< I/D flag: 1 = cursor moves right each write
+#define LCD_ENTRY_SHIFT                  (0x01) ///< S flag: 1 = shift display on each write
+/** @} */
 
+/**
+ * @name Wake up nibbles
+ *
+ * @{
+ */
+#define LCD_INIT_WAKE_NIBBLE             (0x03) /// sent 3x during wake-up, per flowchart
+#define LCD_INIT_4BIT_MODE_NIBBLE        (0x02) /// switches controller to 4-bit mode
+/** @} */
+
+/**
+ * @name HD44780 instruction set
+ * Base command values from the controller's instruction table
+ * Combine with the matching flag group below using bitwise OR operation
+ * @{
+ */
 #define LCD_COMMAND_FUNCTION_SET         (0x20)
 #define LCD_COMMAND_CLEAR_DISPLAY        (0x01)
 #define LCD_COMMAND_ENTRY_MODE_SET       (0x04)
@@ -32,19 +69,40 @@
 #define LCD_COMMAND_SHIFT                (0x10)
 #define LCD_COMMAND_SET_CGRAM_ADDRESS    (0x40)
 #define LCD_COMMAND_SET_DDRAM_ADDRESS    (0x80)
+/** @} */
 
-#define LCD_DISPLAY_ON                   (0x04) // option for LCD_COMMAND_DISPLAY_CONTROL
-#define LCD_CURSOR_ON                    (0x02) // option for LCD_COMMAND_DISPLAY_CONTROL
-#define LCD_BLINK_ON                     (0x01) // option for LCD_COMMAND_DISPLAY_CONTROL
-#define LCD_SHIFT_DISPLAY                (0x08) // option for LCD_COMMAND_SHIFT
-#define LCD_SHIFT_CURSOR                 (0x00) // option for LCD_COMMAND_SHIFT
-#define LCD_SHIFT_RIGHT                  (0x04) // option for LCD_COMMAND_SHIFT
-#define LCD_SHIFT_LEFT                   (0x00) // option for LCD_COMMAND_SHIFT
+/**
+ * @name Display Control flags
+ * Combine with LCD_COMMAND_DISPLAY_CONTROL using bitwise OR
+ * @{
+ */
+#define LCD_DISPLAY_ON                   (0x04) ///< D flag: display on
+#define LCD_CURSOR_ON                    (0x02) ///< C flag: cursor visible
+#define LCD_BLINK_ON                     (0x01) ///< B flag: cursor blinks
+/** @} */
 
-#define LCD_ROW0_ADDRESS                 (0x00)
-#define LCD_ROW1_ADDRESS                 (0x40)
-#define LCD_COLUMNS                      16
-#define LCD_ROWS                         2
+/**
+ * @name Cursor and Display Shift flags
+ * Combine with LCD_COMMAND_SHIFT using bitwise OR
+ * @{
+ */
+#define LCD_SHIFT_DISPLAY                (0x08) ///< S/C flag: shift the whole display
+#define LCD_SHIFT_CURSOR                 (0x00) ///< S/C flag: shift the cursor only
+#define LCD_SHIFT_RIGHT                  (0x04) ///< R/L flag: shift right
+#define LCD_SHIFT_LEFT                   (0x00) ///< R/L flag: shift left
+/** @} */
+
+/**
+ * @name Display geometry
+ * DDRAM row base addresses are dimesions of standard 16x2 LCD display.
+ * Combine row address with a column offset and LCD_COMMAND_SET_DDRAM_ADDRESS to position cursor
+ * @{
+ */
+#define LCD_ROW0_ADDRESS                 (0x00)  ///< DDRAM base address of row 0
+#define LCD_ROW1_ADDRESS                 (0x40) ///< DDRAM base address of row 1
+#define LCD_COLUMNS                      16     ///< visible columns per row
+#define LCD_ROWS                         2      ///< visible rows
+/** @} */
 
 
 struct lcd_t
@@ -241,7 +299,7 @@ int lcd_print_string(lcd_t *lcd, const char *string)
         errno = EINVAL;
         return -1;
     }
-    char *string_ptr = string;
+    const char *string_ptr = string;
     for (string_ptr; *string_ptr != '\0'; string_ptr++)
     {
         if (data_send_local(lcd, (uint8_t)*string_ptr) == -1)
