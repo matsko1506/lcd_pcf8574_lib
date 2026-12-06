@@ -9,11 +9,11 @@ This is minimal, dependency free C11 library for driving a 16x2 HD44780 LCD thro
 ## API
 | Function | Purpose |
 |---|---|
- | `lcd_init(bus_path, address)` | Open the bus and run the HD44780 init sequence |
+| `lcd_init(bus_path, address)` | Open the bus and run the HD44780 init sequence |
 | `lcd_print_string(lcd, string)`| Print a string at the current cursor position |
-  | `lcd_set_cursor(lcd, column, row)` | Move the cursor to a specific cell |
-   | `lcd_clear_display(lcd)` | Clear the screen and return cursor home | 
-    | `lcd_close(lcd)` | Close the bus and release the handle | 
+| `lcd_set_cursor(lcd, column, row)` | Move the cursor to a specific cell |
+| `lcd_clear_display(lcd)` | Clear the screen and return cursor home | 
+| `lcd_close(lcd)` | Close the bus and release the handle | 
 
 Full documentation is in [`include/lcd.h`](include/lcd.h) (Doxygen style comments).
 
@@ -28,10 +28,11 @@ Full documentation is in [`include/lcd.h`](include/lcd.h) (Doxygen style comment
 | PCF8574 pin | Bit | LCD signal |
 |---|---|---|
 | P0 | 0x01 | RS (register select) |
-| P1 | 0x02 | RW (kept low — write only) |
+| P1 | 0x02 | RW (kept low - write only) |
 | P2 | 0x04 | E (enable) |
 | P3 | 0x08 | Backlight control |
 | P4-P7 | 0x10-0x80 | D4-D7 (4-bit data bus) |
+
 **Verify this against your own board** before use - some backpacks wire differently. A multimeter in continuity mode between the PCF8574 and the LCD is reliable way to check it.
 
 ### I2C address
@@ -55,7 +56,7 @@ sudo apt install build-essential cmake
 cmake -S . -B build
 cmake --build build
 ```
-This produces the `lcd` static library and a `hello` example executable under `build/`'.
+This produces the `lcd` static library and a `hello` example executable under `build/`.
 
 ### I2C permissions
 
@@ -99,6 +100,10 @@ Link against the `lcd` library target in your own `CMakeLists.txt`:
 ```cmake
 target_link_libraries(your_target PRIVATE lcd)
 ```
+
+### Example output
+
+![LCD showing "Hello, world!" and the library name](images/demo.jpg)
 
 ## Known limitations
 
